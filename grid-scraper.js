@@ -210,14 +210,15 @@ async function scrapeAdaptive(cellBbox, viloyatBbox, query, category, seen, resu
     `${indent}[${reqCount}] ${cellW.toFixed(3)}°×${cellH.toFixed(3)}° → ${items.length} item, ${newItems.length} yangi ${tag}\n`
   );
 
-  // Subdivide qilamiz faqat agar:
-  // - Yandex 25 ga to'liq qaytargan (ko'proq POI yashiringan bo'lishi mumkin)
-  // - Cell hali MIN_CELL dan katta
-  // - Bu hujayrada kamida 1 ta yangi POI bor (saturated emas) — siblings/parent allaqachon hammasini qoplagan bo'lsa, kichraytirish foydasiz
-  // - MAX_DEPTH ga yetmagan (cheksiz loop himoyasi)
-  const saturated = newItems.length === 0;
+  // Subdivide signal #1 — Yandex 25 ga to'liq qaytargan: ko'proq POI yashiringan
+  //                  #2 — cell hali katta (>0.5°): Yandex katta zoomda noto'g'ri biaslar
+  //                       beradi (top globalniy natijalar), ll-anchor ishonchsiz
+  // Saturated faqat kichik celllarga taalluqli — katta celllarda "0 yangi" ham
+  // dive qilish uchun sabab (Yandex shu zoomda ko'rsatmagan bo'lishi mumkin)
+  const tooBig = cellW > 0.5 || cellH > 0.5;
+  const saturated = !tooBig && newItems.length === 0;
 
-  if (hitLimit && cellW > MIN_CELL_DEG && cellH > MIN_CELL_DEG && !saturated && depth < MAX_DEPTH) {
+  if ((hitLimit || tooBig) && cellW > MIN_CELL_DEG && cellH > MIN_CELL_DEG && !saturated && depth < MAX_DEPTH) {
     const midLng = (minLng + maxLng) / 2;
     const midLat = (minLat + maxLat) / 2;
     const quads = [
